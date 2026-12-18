@@ -266,6 +266,13 @@ textarea{width:100%;min-height:80px;font-size:13px!important}
       <div class="msg" id="vMsg"></div>
     </div>
     <div>
+      <h3>Sincronizar entre aparelhos</h3>
+      <p>Usa um arquivo secreto (Gist) na sua conta do GitHub para manter computador e celular iguais. Faça uma vez em cada aparelho:</p>
+      <p>1. Abra <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Meu%20ponto" target="_blank" rel="noopener" style="color:var(--acc)">github.com/settings/tokens/new</a> (já vem marcado só "gist"), escolha a validade "No expiration" e clique em Generate token.<br>2. Copie a chave (começa com ghp_) e cole abaixo. Use a mesma chave no celular.</p>
+      <div class="row"><label>Chave do GitHub<input type="password" id="ghTok" autocomplete="off" placeholder="ghp_…"></label><button class="btn" id="ghGo">Conectar</button><button class="ghost" id="ghOff">Desconectar</button></div>
+      <div class="msg" id="ghMsg"></div>
+    </div>
+    <div>
       <h3>Backup</h3>
       <p>Copie seus dados para guardar ou para levar ao site Meu ponto (e vice-versa): cole o backup lá e restaure.</p>
       <div class="row" style="margin-bottom:8px"><button class="btn" id="bCopy">Copiar backup</button><button class="ghost" id="bRest">Restaurar backup colado</button></div>
@@ -305,9 +312,9 @@ const parseSg=v=>{const m=String(v||'').trim().replace('−','-').match(/^([+-]?
 const LS='ponto.v1';
 
 let S={cfg:normCfg(DEF),days:{}};
-let meta={synced:false};
-try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r){if(r.cfg)S.cfg=normCfg({...DEF,...r.cfg});S.days=r.days||{};meta=r.meta||meta}}catch(e){}
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,days:S.days,meta}))}catch(e){}};
+let meta={synced:false},tomb={},cfgU=-1;
+try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r){if(r.cfg)S.cfg=normCfg({...DEF,...r.cfg});S.days=r.days||{};meta=r.meta||meta;tomb=r.tomb||{};cfgU=r.cfgU??0}}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,days:S.days,meta,tomb,cfgU}))}catch(e){}};
 
 const n0=new Date();
 let sel=today(),ym=[n0.getFullYear(),n0.getMonth()];
@@ -348,26 +355,67 @@ function sumRange(keys){
 const monthKeys=(y,m)=>{const n=new Date(y,m+1,0).getDate(),a=[];for(let d=1;d<=n;d++)a.push(`${y}-${pad(m+1)}-${pad(d)}`);return a};
 
 /* ---------- gravação ---------- */
-let col=null,ready=false,qChain=Promise.resolve(),tmr={},ver={},pend=new Set(),mode='local';
+/* ---------- sincronização (GitHub Gist) ---------- */
+const GK='ponto.gh',GF='meu-ponto.json';
+let gh=null;try{gh=JSON.parse(localStorage.getItem(GK)||'null')}catch(e){}
+let syncing=false,again=false,syncT=null,lastSync=null,syncErr='';
+const pend=new Set();
 function status(){
-  const busy=pend.size>0;
-  $('st').textContent=mode==='db'?(busy?'Salvando…':'Tudo salvo na sua conta'):mode==='wait'?'Conectando à sua conta…':'Salvo no aparelho · funciona sem internet';
+  if(!gh){$('st').textContent='Salvo neste aparelho · ligue a sincronização em Ajustes';return}
+  if(syncing){$('st').textContent='Sincronizando…';return}
+  if(syncErr){$('st').textContent=syncErr;return}
+  $('st').textContent=lastSync?`Sincronizado às ${hhmm(lastSync.getHours()*60+lastSync.getMinutes())}`:'Salvo no aparelho';
 }
 function push(k){
-  ver[k]=(ver[k]||0)+1;pend.add(k);saveLocal();status();
-  if(!ready)return;
-  clearTimeout(tmr[k]);tmr[k]=setTimeout(()=>flush(k),400);
+  const t=Date.now();
+  if(k==='cfg')cfgU=t;else if(S.days[k]){S.days[k].u=t;delete tomb[k]}else tomb[k]=t;
+  saveLocal();syncSoon(2000);status();
 }
-function flush(k){
-  const v=ver[k];
-  qChain=qChain.then(async()=>{
-    const id=k==='cfg'?'cfg':'d'+k,body=k==='cfg'?S.cfg:S.days[k];
-    const ref=col.doc(id);
-    try{body?await ref.set(JSON.parse(JSON.stringify(body))):await ref.delete()}
-    catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));body?await ref.set(JSON.parse(JSON.stringify(body))):await ref.delete()}else throw e}
-    if(ver[k]===v)pend.delete(k);
-  }).catch(e=>{$('st').textContent='Não consegui salvar na conta agora; seus dados estão guardados neste navegador.'}).then(status);
+function syncSoon(ms){if(!gh)return;clearTimeout(syncT);syncT=setTimeout(sync,ms)}
+async function api(path,opt={}){
+  const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+gh.tok,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
+  if(r.status===401||r.status===403){const e=new Error('auth');e.auth=true;throw e}
+  if(!r.ok)throw new Error('http '+r.status);
+  return r.json();
 }
+async function findGist(){
+  for(let pg=1;pg<=5;pg++){const l=await api(`/gists?per_page=100&page=${pg}`);const g=l.find(x=>x.files&&x.files[GF]);if(g)return g.id;if(l.length<100)break}
+  const g=await api('/gists',{method:'POST',body:JSON.stringify({description:'Meu ponto - dados (não apague)',public:false,files:{[GF]:{content:'{}'}}})});
+  return g.id;
+}
+const uOf=(d,t)=>d?(d.u||0):(t!=null?t:-1);
+function merge(R){
+  let ch=false,up=false;const rd=R.days||{},rt=R.tomb||{};
+  const ks=new Set([...Object.keys(S.days),...Object.keys(tomb),...Object.keys(rd),...Object.keys(rt)]);
+  for(const k of ks){
+    const lu=uOf(S.days[k],tomb[k]),ru=uOf(rd[k],rt[k]);
+    if(ru>lu){ch=true;if(rd[k]&&(rt[k]==null||(rd[k].u||0)>=rt[k])){S.days[k]={...rd[k]};delete tomb[k]}else{delete S.days[k];tomb[k]=rt[k]}}
+    else if(lu>ru)up=true;
+  }
+  const rcu=R.cfg?(R.cfgU??0):-2,lcu=cfgU;
+  if(rcu>lcu){S.cfg=normCfg({...DEF,...R.cfg});cfgU=rcu;ch=true}else if(lcu>rcu)up=true;
+  return{ch,up};
+}
+async function sync(){
+  if(!gh)return;if(syncing){again=true;return}
+  if(!navigator.onLine){syncErr='Sem internet: salvo no aparelho, sincroniza quando voltar';status();return}
+  syncing=true;syncErr='';status();
+  try{
+    if(!gh.id){gh.id=await findGist();localStorage.setItem(GK,JSON.stringify(gh))}
+    const g=await api('/gists/'+gh.id);
+    let f=g.files&&g.files[GF],R={};
+    if(f){let txt=f.content;if(f.truncated&&f.raw_url)txt=await (await fetch(f.raw_url)).text();try{R=JSON.parse(txt||'{}')}catch(e){R={}}}
+    else{gh.id=null;localStorage.setItem(GK,JSON.stringify(gh));throw new Error('gist sumiu')}
+    const{ch,up}=merge(R);
+    if(up)await api('/gists/'+gh.id,{method:'PATCH',body:JSON.stringify({files:{[GF]:{content:JSON.stringify({app:'meu-ponto',v:2,cfg:S.cfg,cfgU,days:S.days,tomb})}}})});
+    saveLocal();lastSync=new Date();if(ch)render();
+  }catch(e){syncErr=e.auth?'A chave do GitHub foi recusada: confira em Ajustes':'Sem conexão com o GitHub: salvo no aparelho, tento de novo logo'}
+  syncing=false;status();
+  if(again){again=false;syncSoon(500)}
+}
+addEventListener('online',()=>syncSoon(300));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncSoon(300)});
+setInterval(()=>{if(!document.hidden)sync()},60000);
 function clean(o){
   const r={};for(const[k,v]of Object.entries(o||{}))if(v!==''&&v!=null&&!(k==='t'&&v==='n'))r[k]=v;
   return Object.keys(r).length?r:null;
@@ -546,12 +594,18 @@ $('bRest').onclick=()=>{
   const n=setDays(list);$('bMsg').textContent=`Backup restaurado (${n} dias alterados). Dá para desfazer pelo botão Desfazer.`;fillCfg();
 };
 
+const ghUI=()=>{$('ghMsg').textContent=gh?'Sincronização ligada neste aparelho.':'';$('ghOff').hidden=!gh};
+$('ghGo').onclick=async()=>{const t=$('ghTok').value.trim();if(!/^(ghp_|github_pat_)\w{20,}$/.test(t)){$('ghMsg').textContent='Cole a chave inteira, que começa com ghp_.';return}
+  gh={tok:t};localStorage.setItem(GK,JSON.stringify(gh));$('ghTok').value='';$('ghMsg').textContent='Conectando…';await sync();
+  $('ghMsg').textContent=syncErr?syncErr:'Pronto! Sincronização ligada. Faça o mesmo no outro aparelho.';$('ghOff').hidden=false;fillCfg()};
+$('ghOff').onclick=()=>{gh=null;localStorage.removeItem(GK);ghUI();status()};
+$('cfgBtn').addEventListener('click',ghUI);
 /* ---------- relógio e estado da tela ---------- */
 setInterval(()=>{if(!$('cfg').open&&!document.hidden)render()},1000);
 const start=d=>{setTab(d&&['hoje','cal','res'].includes(d.tab)?d.tab:'hoje');if(d&&typeof d.sel==='string'&&/^\d{4}-\d\d-\d\d$/.test(d.sel))sel=d.sel;if(d&&Array.isArray(d.ym))ym=d.ym;render()};
 window.claude?.hot?.snapshot?.(()=>({sel,ym,tab}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
-status();
+status();syncSoon(300);
 }
 </script>
 </body>
