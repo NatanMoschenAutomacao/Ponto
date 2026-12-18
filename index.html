@@ -90,6 +90,7 @@ input::-webkit-calendar-picker-indicator{filter:invert(.8)}
 .dc.today b{background:var(--acc);color:var(--on);border-radius:6px;padding:0 5px}
 .dc.sel{outline:3px solid var(--acc);outline-offset:1px}
 .dc.inc i{color:var(--neg)}
+.dc.fac{border-style:dashed;border-color:var(--fer)}.dc.fac i{color:var(--fer)}
 @media(max-width:520px){.dc{padding:3px 4px;min-height:48px}.dc em{font-size:12px}.dc b{font-size:13px}.dc i{font-size:10.5px}.card{padding:14px}}
 .band{padding-block:clamp(24px,4vw,48px)}
 .sum{background:#0e0e0e;color:var(--ink)}
@@ -295,7 +296,7 @@ dialog input,dialog textarea{font-size:14px!important;min-height:38px!important;
     </div>
     <div class="wk"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
     <div class="days" id="days"></div>
-    <p class="note">Verde: fez hora extra. Vermelho: ficou devendo. Marrom: feriado (o número é hora extra em feriado). Azul: férias. Toque num dia para editar.</p>
+    <p class="note">Verde: fez hora extra. Vermelho: ficou devendo. Marrom: feriado (o número é hora extra em feriado). Tracejado: ponto facultativo. Azul: férias. Toque num dia para editar.</p>
   </section>
 </main>
 
@@ -329,7 +330,7 @@ dialog input,dialog textarea{font-size:14px!important;min-height:38px!important;
     </div>
     <div>
       <h3>Feriados nacionais</h3>
-      <p>Marca de uma vez os feriados nacionais do ano. Dias que você já marcou não são alterados.</p>
+      <p>Os feriados nacionais já aparecem sozinhos no calendário, e Carnaval e Corpus Christi aparecem como ponto facultativo. Use este botão só se quiser fixar Carnaval e Corpus Christi como feriado.</p>
       <div class="row">
         <label>Ano<input type="number" id="fAno" min="2000" max="2100"></label>
         <label class="chk"><input type="checkbox" id="fFac"> Incluir Carnaval e Corpus Christi</label>
@@ -406,8 +407,11 @@ let tab='hoje';
 const setTab=t=>{tab=t;document.body.dataset.v=t;document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===t)));scrollTo(0,0)};
 
 /* ---------- cálculo ---------- */
+const HC={};
+function holOf(k){const y=+k.slice(0,4);if(!HC[y]){const m={};for(const[x,nm]of feriados(y,false))m[x]={nm};for(const[x,nm]of feriados(y,true))if(!m[x])m[x]={nm,fac:true};HC[y]=m}return HC[y][k]}
 function calc(k){
-  const d=S.days[k]||{},t=d.t||'n',wd=dOf(k).getDay(),base=(S.cfg.j[wd]|0);
+  const d=S.days[k]||{},hol=holOf(k),wd=dOf(k).getDay(),base=(S.cfg.j[wd]|0);
+  let t=d.t||'n';if(t==='nn')t='n';else if(!d.t&&hol&&!hol.fac)t='fer';
   const v=SLOTS.map(s=>toMin(d[s])),[a,b,c,e]=v;
   const span=(x,y)=>{let r=y-x;if(r<-0.5)r+=1440;return Math.max(0,r)};
   const isT=k===today();
@@ -426,7 +430,7 @@ function calc(k){
   const counted=has;
   const saldo=(t==='fer'||!counted)?0:w-exp;
   const xf=t==='fer'?w:0;
-  return{t,base,exp,w,saldo,xf,has,live,inc,counted,v,d,isT};
+  return{t,base,exp,w,saldo,xf,has,live,inc,counted,v,d,isT,hol};
 }
 function sumRange(keys){
   const o={saldo:0,ext:0,dev:0,xf:0,dt:0,fer:0,vac:0,w:0};
@@ -535,7 +539,7 @@ function renderDay(){
   else{p.disabled=true;p.textContent='Dia completo'}
   const th=TIPOS.map(([id,l])=>`<button data-t="${id}" aria-pressed="${r.t===id}">${l}</button>`).join('');if($('types').dataset.h!==th){$('types').innerHTML=th;$('types').dataset.h=th}
   $('nmL').hidden=r.t!=='fer';
-  if(document.activeElement!==$('nm'))$('nm').value=r.d.nm||'';
+  if(document.activeElement!==$('nm'))$('nm').value=r.d.nm||r.hol?.nm||'';
   if(document.activeElement!==$('obs'))$('obs').value=r.d.obs||'';
   const F=r.live?durS:dur,FS=r.live?sgS:sg;
   $('lw').textContent=F(r.w);$('le').textContent=dur(r.exp);
@@ -565,6 +569,8 @@ function renderDay(){
   if(r.inc)pr='<span class="n">Registro incompleto: confira os horários deste dia.</span>';
   else if(r.t==='fer'&&r.w)pr='Trabalho em feriado: as horas vão para o total de extra em feriado.';
   else if(r.t==='vac')pr='Dia de férias: não conta jornada.';
+  else if(r.t==='fer'&&r.hol&&!r.d.t)pr=`Feriado nacional: ${esc(r.hol.nm)}. Se trabalhar, as horas contam como extra em feriado.`;
+  else if(r.hol?.fac&&r.t==='n')pr=`Ponto facultativo: ${esc(r.hol.nm)}. Se tiver folga, marque como Feriado.`;
   $('pred').innerHTML=pr;
 }
 let lastCal='';
@@ -578,7 +584,8 @@ function renderCal(){
     if(r.t==='fer')c.push('fer');else if(r.t==='vac')c.push('vac');
     else if(r.counted&&r.saldo>0)c.push('pos');else if(r.counted&&r.saldo<0)c.push('neg');
     if(r.inc)c.push('inc');if(k===tk)c.push('today');if(k===sel)c.push('sel');
-    let tag=r.t==='fer'?(r.d.nm||'Feriado'):TAG[r.t]||'';
+    let tag=r.t==='fer'?(r.d.nm||r.hol?.nm||'Feriado'):TAG[r.t]||(r.hol?.fac?r.hol.nm:'');
+    if(r.hol?.fac&&r.t==='n')c.push('fac');
     if(r.live)tag='em andamento';else if(r.inc)tag='incompleto';
     let val='';
     if(r.t==='fer'){if(r.xf)val='+'+dur(r.xf)}
@@ -616,7 +623,7 @@ function render(){renderDay();renderCal();renderSum();renderYear();$('undo').dis
 for(const s of SLOTS)$(s).addEventListener('change',e=>patch(sel,{[s]:e.target.value}));
 $('day').addEventListener('click',e=>{
   const n=e.target.closest('[data-now]');if(n){e.preventDefault();patch(sel,{[n.dataset.now]:hhmm(nowMin())});return}
-  const t=e.target.closest('[data-t]');if(t){patch(sel,{t:t.dataset.t});return}
+  const t=e.target.closest('[data-t]');if(t){let v=t.dataset.t;const h=holOf(sel);if(v==='n'&&h&&!h.fac)v='nn';patch(sel,{t:v});return}
 });
 const punch=()=>{
   if(sel!==today()){sel=today();const d=new Date();ym=[d.getFullYear(),d.getMonth()];render();return}
