@@ -61,7 +61,7 @@ input::-webkit-calendar-picker-indicator{filter:invert(.8)}
 .hs b{font-size:clamp(20px,3vw,28px);font-variant-numeric:tabular-nums}
 .fab{display:none;position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));width:64px;height:64px;border-radius:18px;border:0;background:var(--acc);color:var(--on);font-size:36px;font-weight:600;box-shadow:0 6px 18px rgb(0 0 0/.5);z-index:5}
 @media(max-width:860px){.fab.on{display:block}}
-.live{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 4px}
+.live{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 4px}
 .live div{background:var(--off);border-radius:10px;padding:8px 10px}
 .live small{display:block;font-size:13px;color:var(--mute)}
 .live b{font-size:22px;font-variant-numeric:tabular-nums}
@@ -163,6 +163,16 @@ textarea{width:100%;min-height:80px;font-size:13px!important}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
 /* refino visual */
+.more{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
+.more summary{cursor:pointer;font-size:13px;color:var(--mute);min-height:36px;display:flex;align-items:center;list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:'▾';margin-left:auto;color:var(--acc)}
+.more[open] summary{margin-bottom:8px}
+.more[open] summary::after{content:'▴'}
+.hb #undo{display:none}
+.sum .big span{display:none}
+.figs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.figs b{font-size:15px}
 .hd>div:first-child{flex:1;min-width:0}
 .st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hb{flex:none}
@@ -276,15 +286,16 @@ dialog input,dialog textarea{font-size:14px!important;min-height:38px!important;
     </div>
     <div class="live">
       <div><small>Trabalhado</small><b id="lw">0:00</b></div>
-      <div><small>Jornada</small><b id="le">0:00</b></div>
       <div><small id="lsl">Saldo</small><b id="ls">0:00</b></div>
-    </div>
+    </div><b id="le" hidden></b>
     <p class="pred" id="pred"></p>
-    <p class="cg"><span id="cg"></span> <button type="button" id="cgBtn">Configurar</button></p>
+    <details class="more" id="more"><summary id="moreS">Tipo do dia e observação</summary>
     <div class="types" id="types" role="group" aria-label="Tipo do dia"></div>
     <label class="fld" id="nmL" hidden>Nome do feriado<input id="nm" placeholder="Ex.: Aniversário da cidade"></label>
     <label class="fld">Observação<input id="obs" placeholder="Ex.: reunião até mais tarde"></label>
+    <p class="cg"><span id="cg"></span> <button type="button" id="cgBtn">Configurar</button></p>
     <button id="clr" class="link">Limpar este dia</button>
+    </details>
   </section>
 
   <section class="card" id="calS" data-v="cal" aria-label="Calendário">
@@ -296,7 +307,7 @@ dialog input,dialog textarea{font-size:14px!important;min-height:38px!important;
     </div>
     <div class="wk"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
     <div class="days" id="days"></div>
-    <p class="note">Verde: fez hora extra. Vermelho: ficou devendo. Marrom: feriado (o número é hora extra em feriado). Tracejado: ponto facultativo. Azul: férias. Toque num dia para editar.</p>
+    <p class="note">Toque num dia para ver ou editar.</p>
   </section>
 </main>
 
@@ -556,6 +567,7 @@ function renderDay(){
   }
   $('sug').innerHTML=sug;
   $('int').textContent=(b!=null&&c!=null)?`Intervalo de ${dur((c-b+1440)%1440)}`:'';
+  {const tl=(TIPOS.find(x=>x[0]===r.t)||[,''])[1];$('moreS').textContent=(r.t!=='n'?tl:'Normal')+(r.d.obs?' · '+r.d.obs:'')+' · mais opções'}
   $('cg').textContent=`${SEM[dt.getDay()].toLowerCase()} configurada com carga horária de ${hhmm(r.base)}.`;
   $('fab').classList.toggle('on',r.isT&&!!nx);
   const wd=dt.getDay(),pe=S.cfg.pe[wd],ps=S.cfg.ps[wd],work=r.t==='n'||r.t==='fal'||r.t==='fol';
@@ -605,15 +617,15 @@ function renderSum(){
   const hb=$('hB');hb.textContent=FS(bank);hb.className=bank>0?'p':bank<0?'n':'';
   const b=$('sBig');b.textContent=sg(o.saldo);b.className=o.saldo>0?'p':o.saldo<0?'n':'';
   $('sSub').textContent=o.saldo>0?'de horas extras no mês':o.saldo<0?'de horas devidas no mês':'sem saldo no mês';
-  $('sFigs').innerHTML=fig('Horas extras','+'+dur(o.ext),'p')+fig('Horas devidas','−'+dur(o.dev),'n')+fig('Extra em feriado','+'+dur(o.xf),'f')+fig('Horas trabalhadas',dur(o.w))+fig('Dias trabalhados',o.dt)+fig('Feriados · férias',`${o.fer} · ${o.vac}`);
+  $('sFigs').innerHTML=fig('Horas extras','+'+dur(o.ext),'p')+fig('Horas devidas','−'+dur(o.dev),'n')+fig('Extra em feriado','+'+dur(o.xf),'f');
 }
 function renderYear(){
   const y=ym[0],ms=MESES.map((_,i)=>sumRange(monthKeys(y,i)));
   const t=ms.reduce((a,o)=>({saldo:a.saldo+o.saldo,ext:a.ext+o.ext,dev:a.dev+o.dev,xf:a.xf+o.xf,vac:a.vac+o.vac}),{saldo:0,ext:0,dev:0,xf:0,vac:0});
   $('yTitle').textContent=`Saldo de ${y}: ${sg(t.saldo)}`;
-  $('yFigs').innerHTML=fig('Horas extras no ano','+'+dur(t.ext),'p')+fig('Horas devidas no ano','−'+dur(t.dev),'n')+fig('Extra em feriado no ano','+'+dur(t.xf),'f')+fig('Dias de férias',t.vac);
+  $('yFigs').innerHTML=fig('Extras no ano','+'+dur(t.ext),'p')+fig('Devidas no ano','−'+dur(t.dev),'n')+fig('Extra em feriado','+'+dur(t.xf),'f');
   const mx=Math.max(60,...ms.map(o=>Math.abs(o.saldo)));
-  const yh=`<button class="yh" tabindex="-1" aria-hidden="true"><span>Mês</span><span>Saldo (vermelho devendo, verde extra)</span><span class="v">Saldo</span><span class="x">Feriado</span></button>`+
+  const yh=`<button class="yh" tabindex="-1" aria-hidden="true"><span>Mês</span><span>Saldo por mês</span><span class="v">Saldo</span><span class="x">Feriado</span></button>`+
   ms.map((o,i)=>{const w=Math.abs(o.saldo)/mx*100;return `<button data-m="${i}" class="${i===ym[1]?'cur':''}" aria-label="${MESES[i]}: saldo ${sg(o.saldo)}, extra em feriado ${dur(o.xf)}"><span>${MESES[i].slice(0,3)}</span><span class="trk"><span class="l"><i style="width:${o.saldo<0?w:0}%"></i></span><span class="r"><i style="width:${o.saldo>0?w:0}%"></i></span></span><span class="v ${o.saldo>0?'p':o.saldo<0?'n':''}">${sg(o.saldo)}</span><span class="x">${o.xf?'+'+dur(o.xf):'–'}</span></button>`}).join('');
   if($('yr').dataset.h!==yh){$('yr').innerHTML=yh;$('yr').dataset.h=yh}
 }
