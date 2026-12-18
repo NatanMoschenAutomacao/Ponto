@@ -134,6 +134,31 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 textarea{width:100%;min-height:80px;font-size:13px!important}
 .dclose{display:flex;justify-content:flex-end}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.tabs{display:none}
+@media(max-width:860px){
+ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ [data-v]:not(body){display:none!important}
+ body[data-v=hoje] [data-v=hoje],body[data-v=cal] [data-v=cal],body[data-v=res] [data-v=res]{display:block!important}
+ .grid{padding-block:14px}
+ .top{padding-block:12px}
+ h1{font-size:28px}
+ .hd{flex-wrap:nowrap}
+ .hb .ghost{min-height:40px;padding:0 12px;font-size:14px}
+ .hs{margin-top:10px}.hs small{font-size:12px}.hs b{font-size:19px}
+ .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:6;background:#1d1d1d;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+ .tabs button{border:0;background:none;color:var(--mute);display:grid;justify-items:center;gap:2px;min-height:58px;font-size:13px;font-weight:600;border-radius:14px}
+ .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;padding:2px 14px;box-sizing:content-box;border-radius:14px}
+ .tabs button[aria-current=true]{color:var(--ink)}
+ .tabs button[aria-current=true] svg{background:var(--accd);color:var(--acc)}
+ .fab{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ body[data-v=hoje] .fab{display:none!important}
+ .st{font-size:12px}
+ .hb{gap:6px}
+ .card{border-radius:14px}
+ .dc{aspect-ratio:auto;min-height:62px}
+ .sum,.year{padding-block:20px}
+}
+@media(min-width:1100px){.grid{grid-template-columns:minmax(0,420px) minmax(0,1fr)}.dc{min-height:78px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -151,7 +176,7 @@ textarea{width:100%;min-height:80px;font-size:13px!important}
 </header>
 
 <main class="wrap grid">
-  <section class="card" id="day" aria-label="Registro do dia">
+  <section class="card" id="day" data-v="hoje" aria-label="Registro do dia">
     <div class="dh">
       <div><p class="dw" id="dWeek"></p><h2 id="dTitle"></h2></div>
       <div class="clock" id="clock"></div>
@@ -178,7 +203,7 @@ textarea{width:100%;min-height:80px;font-size:13px!important}
     <button id="clr" class="link">Limpar este dia</button>
   </section>
 
-  <section class="card" aria-label="Calendário">
+  <section class="card" id="calS" data-v="cal" aria-label="Calendário">
     <div class="ch">
       <button id="prev" class="arr" aria-label="Mês anterior">‹</button>
       <h2 id="mTitle"></h2>
@@ -191,7 +216,7 @@ textarea{width:100%;min-height:80px;font-size:13px!important}
   </section>
 </main>
 
-<section class="band sum" aria-label="Resumo do mês">
+<section class="band sum" data-v="cal" aria-label="Resumo do mês">
   <div class="wrap">
     <h2 id="sTitle">Saldo do mês</h2>
     <div class="big"><b id="sBig">0:00</b><span id="sSub"></span></div>
@@ -199,7 +224,7 @@ textarea{width:100%;min-height:80px;font-size:13px!important}
   </div>
 </section>
 
-<section class="band year" aria-label="Resumo do ano">
+<section class="band year" data-v="res" aria-label="Resumo do ano">
   <div class="wrap">
     <h2 id="yTitle">Ano</h2>
     <div class="figs" id="yFigs" style="margin-bottom:20px"></div>
@@ -207,6 +232,7 @@ textarea{width:100%;min-height:80px;font-size:13px!important}
   </div>
 </section>
 
+<nav class="tabs" id="tabs" aria-label="Seções"><button data-tab="hoje"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Hoje</span></button><button data-tab="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendário</span></button><button data-tab="res"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg><span>Resumo</span></button></nav>
 <button id="fab" class="fab" aria-label="Bater ponto agora">+</button>
 
 <dialog id="cfg">
@@ -286,6 +312,8 @@ const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,days:
 const n0=new Date();
 let sel=today(),ym=[n0.getFullYear(),n0.getMonth()];
 const undoSt=[];
+let tab='hoje';
+const setTab=t=>{tab=t;document.body.dataset.v=t;document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===t)));scrollTo(0,0)};
 
 /* ---------- cálculo ---------- */
 function calc(k){
@@ -469,11 +497,12 @@ $('obs').addEventListener('change',e=>patch(sel,{obs:e.target.value.trim()}));
 $('clr').onclick=()=>setDays([[sel,null]]);
 $('undo').onclick=undo;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();undo()}});
-$('days').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;sel=b.dataset.k;render();if(innerWidth<=860)$('day').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
+$('days').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;sel=b.dataset.k;render();if(innerWidth<=860)setTab('hoje')});
 const mv=d=>{let[y,m]=ym;m+=d;if(m<0){m=11;y--}if(m>11){m=0;y++}ym=[y,m];render()};
 $('prev').onclick=()=>mv(-1);$('next').onclick=()=>mv(1);
 $('todayBtn').onclick=()=>{sel=today();const d=new Date();ym=[d.getFullYear(),d.getMonth()];render()};
-$('yr').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){ym=[ym[0],+b.dataset.m];render();$('days').scrollIntoView({block:'center'})}});
+$('yr').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){ym=[ym[0],+b.dataset.m];render();if(innerWidth<=860)setTab('cal');else $('days').scrollIntoView({block:'center'})}});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
 
 /* ---------- ajustes ---------- */
 $('jr').innerHTML='<b></b><b>Entrada prevista</b><b>Saída prevista</b><b>Carga (automática)</b>'+SEMC.map((d,i)=>`<b>${d}</b><input type="time" id="pe${i}" aria-label="${d} entrada prevista"><input type="time" id="ps${i}" aria-label="${d} saída prevista"><input type="time" id="j${i}" aria-label="${d} carga">`).join('');
@@ -519,8 +548,8 @@ $('bRest').onclick=()=>{
 
 /* ---------- relógio e estado da tela ---------- */
 setInterval(()=>{if(!$('cfg').open&&!document.hidden)render()},1000);
-const start=d=>{if(d&&typeof d.sel==='string'&&/^\d{4}-\d\d-\d\d$/.test(d.sel))sel=d.sel;if(d&&Array.isArray(d.ym))ym=d.ym;render()};
-window.claude?.hot?.snapshot?.(()=>({sel,ym}));
+const start=d=>{setTab(d&&['hoje','cal','res'].includes(d.tab)?d.tab:'hoje');if(d&&typeof d.sel==='string'&&/^\d{4}-\d\d-\d\d$/.test(d.sel))sel=d.sel;if(d&&Array.isArray(d.ym))ym=d.ym;render()};
+window.claude?.hot?.snapshot?.(()=>({sel,ym,tab}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 status();
 }
