@@ -12,14 +12,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#151515;--card:#222222;--card2:#2a2a2a;--sea:#151515;--ink:#f1f1f1;--mute:#a9a9a9;--line:#343434;
 --acc:#ffc21a;--accd:#4a3a07;--on:#1a1400;--pos:#7ed88b;--posbg:#1c2a1e;--neg:#ff8b7f;--negbg:#2f1d1b;--fer:#f2a45f;--ferbg:#2e2216;
 --vac:#72c3ec;--vacbg:#16283a;--off:#1b1b1b}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -160,6 +160,89 @@ textarea{width:100%;min-height:80px;font-size:13px!important}
 }
 @media(min-width:1100px){.grid{grid-template-columns:minmax(0,420px) minmax(0,1fr)}.dc{min-height:78px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* refino visual */
+.hd>div:first-child{flex:1;min-width:0}
+.st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb{flex:none}
+.wrap{max-width:1120px}
+.top{padding-block:14px 10px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.st{font-size:12px;margin-top:2px}
+.ghost{min-height:36px;padding:0 12px;font-size:13px;font-weight:600;border-width:1px;border-radius:8px;border-color:var(--line);color:var(--ink)}
+.hs{margin-top:10px;gap:6px}
+.hs div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 6px}
+.hs small{font-size:11px}
+.hs b{font-size:17px;font-weight:700}
+.grid{gap:16px;padding-block:16px}
+.card{padding:14px;border-radius:12px}
+.dw{font-size:12px}
+#dTitle{font-size:17px;font-weight:700}
+.clock{font-size:17px;font-weight:600;color:var(--mute)}
+.punch{min-height:46px;margin:12px 0;font-size:15px;font-weight:700;border-radius:10px}
+.slots{gap:6px}
+.slot{padding:4px 10px;border-radius:10px;grid-template-columns:22px minmax(0,1fr) auto;gap:8px}
+.slot svg{width:20px;height:20px;stroke-width:2.2}
+.slot span{font-size:11px}
+.slot input{font-size:17px;font-weight:600;min-height:30px}
+.slot button{min-height:32px;font-size:12px;padding:0 8px;border-radius:7px}
+.pv{font-size:11px;min-height:14px}
+.int{font-size:12px}
+.live{gap:6px;margin:10px 0 2px}
+.live div{padding:6px 8px;border-radius:8px}
+.live small{font-size:11px}
+.live b{font-size:16px;font-weight:700}
+.pred{font-size:13px;min-height:18px;margin:4px 0 8px}
+.cg{font-size:12px;margin-bottom:6px}
+.cg button{min-height:32px;font-size:12px}
+.types{gap:5px;margin-bottom:10px}
+.types button{min-height:32px;padding:0 10px;font-size:12px;border-width:1px}
+.fld{font-size:12px;margin-bottom:8px}
+.fld input{font-size:14px;min-height:38px;padding:6px 10px;border-width:1px;border-radius:8px}
+.link{font-size:12px;min-height:32px}
+.ch{margin-bottom:8px;gap:6px}
+.ch h2{font-size:17px;font-weight:700}
+.arr{min-width:34px;min-height:34px;font-size:16px;border-width:1px;border-radius:8px}
+.wk span{font-size:11px}
+.wk,.days{gap:4px}
+.dc{min-height:58px;padding:4px 5px;border-radius:8px;border-width:1px;aspect-ratio:auto}
+.dc b{font-size:12px;font-weight:700}
+.dc b small{font-size:10px}
+.dc i{font-size:10px}
+.dc em{font-size:12px;font-weight:700}
+.dc.sel{outline-width:2px}
+.note{font-size:11px}
+.band{padding-block:20px}
+.sum{background:var(--bg);border-top:1px solid var(--line)}
+.sum h2,.year h2{font-size:16px;font-weight:700;margin-bottom:10px}
+.big{margin-bottom:12px;gap:4px 12px}
+.big b{font-size:34px;font-weight:700}
+.big span{font-size:13px}
+.figs{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.figs div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card)}
+.figs small{font-size:11px}
+.figs b{font-size:17px;font-weight:700}
+.yr button{min-height:34px;padding:4px;font-size:13px;grid-template-columns:2.8em minmax(0,1fr) 4.6em 4.2em}
+.trk{height:12px}
+.yr .x{font-size:12px}
+.yh{font-size:11px}
+dialog{width:min(520px,calc(100vw - 20px))}
+.dlg{padding:16px;gap:16px}
+.dlg h3{font-size:15px}.dlg p{font-size:12px}
+dialog input,dialog textarea{font-size:14px!important;min-height:38px!important;padding:6px 8px!important;border-width:1px!important}
+.btn{min-height:38px;font-size:13px;border-radius:8px}
+.msg{font-size:12px}
+.fab{width:54px;height:54px;font-size:28px;border-radius:16px}
+@media(min-width:1100px){.dc{min-height:70px}.grid{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+@media(max-width:860px){
+ h1{font-size:18px}
+ .tabs button{min-height:50px;font-size:11px}
+ .tabs svg{width:20px;height:20px;padding:2px 12px}
+ body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+ .fab{bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+ .dc{min-height:54px}
+}
+@media(max-width:520px){.dc em{font-size:11px}.dc b{font-size:11px}.dc i{font-size:9.5px}.hs b{font-size:15px}.slot input{font-size:16px}}
 </style>
 </head>
 <body>
